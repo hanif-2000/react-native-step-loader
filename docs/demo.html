@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>react-native-step-loader demo frames</title>
+<!-- Source for docs/demo.gif: an animated mockup, not a device recording.
+     Each frame is this page rendered at time #<ms>; see docs/README.md. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 440px; height: 880px; background: #EEF1F5; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; }
+  .phone { position: relative; width: 400px; height: 840px; border-radius: 44px; background: #0E1116; border: 7px solid #1B1F27; overflow: hidden; color: #F2F4F7; }
+  .app { padding: 60px 22px 28px; display: flex; flex-direction: column; gap: 16px; height: 100%; }
+  .eyebrow { font-size: 14px; color: #AEB7C4; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.1; }
+  .media { height: 220px; border-radius: 18px; background: #1D2B3F; position: relative; overflow: hidden; }
+  .media .hill { position: absolute; left: -10%; right: -10%; bottom: -40px; height: 140px; border-radius: 50%; background: #23405F; }
+  .media .sun { position: absolute; right: 48px; top: 40px; width: 54px; height: 54px; border-radius: 50%; background: #F4B35E; }
+  .play { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(14,17,22,0.6); }
+  .play::after { content: ""; position: absolute; left: 23px; top: 17px; border-left: 18px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+  .meta { background: #171B22; border: 1px solid #262C36; border-radius: 16px; padding: 14px 16px; display: flex; justify-content: space-between; font-size: 15px; }
+  .muted { color: #AEB7C4; }
+  .spacer { flex: 1; }
+  .cta { height: 56px; border-radius: 16px; background: #4C8DFF; color: #fff; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .published { height: 56px; border-radius: 16px; border: 1px solid #2FB67C; color: #7FD9AF; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .scrim { position: absolute; inset: 0; background: rgba(5,8,12,0.74); display: flex; align-items: center; justify-content: center; padding: 22px; }
+  .card { width: 100%; background: #171B22; border: 1px solid #262C36; border-radius: 22px; padding: 26px 22px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .ring { border-radius: 50%; border-style: solid; border-color: #2A303B; border-top-color: #4C8DFF; border-right-color: #4C8DFF; }
+  .badge { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; color: #0E1116; }
+  .title { font-size: 21px; font-weight: 700; text-align: center; }
+  .sub { font-size: 14px; line-height: 1.45; color: #AEB7C4; text-align: center; margin-top: -6px; }
+  .steps { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
+  .bar { width: 100%; }
+  .track { height: 8px; border-radius: 4px; background: #262C36; overflow: hidden; }
+  .fill { height: 100%; border-radius: 4px; background: #4C8DFF; }
+  .barmeta { display: flex; justify-content: space-between; font-size: 12px; color: #AEB7C4; margin-top: 6px; }
+  .btns { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .btn { height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .primary { background: #4C8DFF; color: #fff; }
+  .secondary { border: 1px solid #333B48; color: #D5DBE3; font-weight: 500; }
+  .pressed { filter: brightness(0.8); transform: scale(0.98); }
+  .tap { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,0.35); border: 2px solid rgba(255,255,255,0.7); }
+</style>
+</head>
+<body>
+<div class="phone" id="phone"></div>
+<script>
+{
+  const t = Number(location.hash.slice(1)) || 0;
+  const LABELS = ['Compressing video', 'Uploading', 'Processing'];
+  const look = {
+    done: ['background:#2FB67C;color:#0E1116', 'color:#7FD9AF', '✓'],
+    active: ['', 'color:#FFFFFF;font-weight:600', ''],
+    failed: ['background:#FF8A3D;color:#0E1116', 'color:#FFB27A;font-weight:600', '!'],
+    pending: ['border:2px solid #3A4250;color:#8A94A3', 'color:#8A94A3', ''],
+  };
+  const angle = (t * 0.45) % 360;
+  const ring = (size, w) => `<div class="ring" style="width:${size}px;height:${size}px;border-width:${w}px;transform:rotate(${angle}deg)"></div>`;
+  const steps = (states) => '<div class="steps">' + states.map((s, i) => {
+    const [dot, text, mark] = look[s];
+    const d = s === 'active' ? `<div class="dot">${ring(20, 2)}</div>` : `<div class="dot" style="${dot}">${s === 'pending' ? i + 1 : mark}</div>`;
+    return `<div class="row">${d}<span style="${text}">${LABELS[i]}</span></div>`;
+  }).join('') + '</div>';
+  const bar = (p) => `<div class="bar"><div class="track"><div class="fill" style="width:${Math.round(p * 100)}%"></div></div><div class="barmeta"><span>${Math.round(p * 59)} MB of 59 MB</span><span>${Math.round(p * 100)}%</span></div></div>`;
+  const lerp = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+  const pressedAt = (a, b) => t >= a && t < b;
+
+  // Timeline in ms.
+  const T = { press: 700, open: 950, compressed: 1900, failAt: 3300, retryPress: 4700, retry: 4900, uploaded: 6700, processed: 7800, closeStart: 9300, closed: 9500, end: 11000 };
+
+  let modal = '';
+  if (t >= T.open && t < T.closed) {
+    let body;
+    if (t < T.compressed) {
+      body = ring(56, 4) + '<div class="title">Uploading your video</div>' + steps(['active', 'pending', 'pending']);
+    } else if (t < T.failAt) {
+      body = ring(56, 4) + '<div class="title">Uploading your video</div>' + steps(['done', 'active', 'pending']) + bar(0.45 * lerp(T.compressed, T.failAt, t));
+    } else if (t < T.retry) {
+      const p = pressedAt(T.retryPress, T.retry) ? ' pressed' : '';
+      body = '<div class="badge" style="background:#FF8A3D">!</div><div class="title">Upload interrupted</div><div class="sub">Your connection dropped. The compressed video is kept.</div>'
+        + steps(['done', 'failed', 'pending'])
+        + `<div class="btns"><div class="btn primary${p}">Try again</div><div class="btn secondary">Cancel</div></div>`;
+    } else if (t < T.uploaded) {
+      body = ring(56, 4) + '<div class="title">Uploading your video</div>' + steps(['done', 'active', 'pending']) + bar(lerp(T.retry, T.uploaded, t));
+    } else if (t < T.processed) {
+      body = ring(56, 4) + '<div class="title">Uploading your video</div>' + steps(['done', 'done', 'active']);
+    } else {
+      body = '<div class="badge" style="background:#2FB67C">✓</div><div class="title">Video published</div><div class="sub">Your followers can watch it now.</div>' + steps(['done', 'done', 'done']);
+    }
+    const fadeIn = lerp(T.open, T.open + 200, t);
+    const fadeOut = 1 - lerp(T.closeStart, T.closed, t);
+    modal = `<div class="scrim" style="opacity:${Math.min(fadeIn, fadeOut)}"><div class="card">${body}</div></div>`;
+  }
+
+  const done = t >= T.closed;
+  const cta = done
+    ? '<div class="published">✓ Published</div>'
+    : `<div class="cta${pressedAt(T.press, T.open) ? ' pressed' : ''}">Upload video</div>`;
+  let tap = '';
+  if (pressedAt(T.press, T.open)) tap = '<div class="tap" style="left:200px;top:768px"></div>';
+  if (pressedAt(T.retryPress, T.retry)) tap = '<div class="tap" data-on="retry"></div>';
+
+  document.getElementById('phone').innerHTML = `
+    <div class="app">
+      <div class="eyebrow">New post</div>
+      <h1>Trip to the coast</h1>
+      <div class="media"><div class="sun"></div><div class="hill"></div><div class="play"></div></div>
+      <div class="meta"><span>coast-trip.mp4</span><span class="muted">59 MB · 0:48</span></div>
+      <div class="spacer"></div>
+      ${cta}
+    </div>${modal}${tap}`;
+
+  // Put the retry tap exactly on the Try again button.
+  const btn = document.querySelector('.btn.primary');
+  const tapEl = document.querySelector('.tap');
+  if (btn && tapEl && tapEl.dataset.on === 'retry') {
+    const pb = document.getElementById('phone').getBoundingClientRect();
+    const bb = btn.getBoundingClientRect();
+    tapEl.style.left = (bb.left - pb.left + bb.width / 2) + 'px';
+    tapEl.style.top = (bb.top - pb.top + bb.height / 2) + 'px';
+  }
+  // Same for the upload button.
+  const cb = document.querySelector('.cta');
+  if (cb && tapEl && pressedAt(T.press, T.open)) {
+    const pb = document.getElementById('phone').getBoundingClientRect();
+    const bb = cb.getBoundingClientRect();
+    tapEl.style.left = (bb.left - pb.left + bb.width / 2) + 'px';
+    tapEl.style.top = (bb.top - pb.top + bb.height / 2) + 'px';
+  }
+}
+</script>
+</body>
+</html>

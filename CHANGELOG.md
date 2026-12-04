@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- README: animated GIF of a full run (upload fails, Try again resumes at that step). No code changes.
+
 ## 0.1.1
 
 - README: screenshot of every state (running, progress, slow, failed, success, simple loader). No code changes.
