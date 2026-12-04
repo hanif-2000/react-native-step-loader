@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>react-native-step-loader states</title>
+<!-- Source for docs/states.png. Regenerate with the command in docs/README.md. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1600px; background: #EEF1F5; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; color: #12161C; }
+  .wrap { padding: 44px 48px 48px; }
+  h1 { margin: 0; font-size: 40px; line-height: 1.05; letter-spacing: -0.5px; }
+  .lead { margin: 8px 0 0; font-size: 18px; color: #4A5462; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin-top: 32px; }
+  .cell { display: flex; flex-direction: column; gap: 12px; }
+  .phone { position: relative; height: 600px; border-radius: 36px; background: #0E1116; border: 6px solid #1B1F27; overflow: hidden; box-shadow: 0 16px 36px rgba(18,22,28,0.16); }
+  .ghost { padding: 44px 18px 0; display: flex; flex-direction: column; gap: 12px; }
+  .ghost div { border-radius: 8px; background: #1F2530; }
+  .scrim { position: absolute; inset: 0; background: rgba(5,8,12,0.74); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: 100%; background: #171B22; border: 1px solid #262C36; border-radius: 20px; padding: 22px 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: #F2F4F7; }
+  .ring { border-radius: 50%; border-style: solid; border-color: #2A303B; border-top-color: #4C8DFF; border-right-color: #4C8DFF; transform: rotate(20deg); }
+  .badge { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #0E1116; }
+  .title { font-size: 20px; font-weight: 700; text-align: center; line-height: 1.2; }
+  .sub { font-size: 14px; line-height: 1.45; color: #AEB7C4; text-align: center; }
+  .steps { width: 100%; display: flex; flex-direction: column; gap: 11px; }
+  .row { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none; }
+  .bar { width: 100%; }
+  .track { height: 8px; border-radius: 4px; background: #262C36; overflow: hidden; }
+  .fill { height: 100%; border-radius: 4px; background: #4C8DFF; }
+  .barmeta { display: flex; justify-content: space-between; font-size: 12px; color: #AEB7C4; margin-top: 6px; }
+  .slow { width: 100%; font-size: 13px; color: #FFB27A; background: rgba(255,138,61,0.12); border-radius: 10px; padding: 9px 10px; text-align: center; }
+  .btns { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .btn { height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .primary { background: #4C8DFF; color: #fff; }
+  .secondary { border: 1px solid #333B48; color: #D5DBE3; font-weight: 500; }
+  .tag { align-self: flex-start; font-size: 13px; font-weight: 600; color: #1F4FB8; background: #DCE7FF; border-radius: 999px; padding: 3px 10px; }
+  .cap { font-size: 17px; font-weight: 600; }
+  .note { font-size: 14px; line-height: 1.45; color: #4A5462; margin-top: -6px; }
+  .code { height: 600px; border-radius: 24px; background: #12161C; color: #D5DBE3; padding: 26px 24px; font: 13px/1.65 "SF Mono", Menlo, Consolas, monospace; white-space: pre; overflow: hidden; }
+  .k { color: #FF8AB3; } .s { color: #9BE3B8; } .f { color: #8AB4FF; } .c { color: #7C8696; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>react-native-step-loader</h1>
+  <p class="lead">One blocking modal for multi-step async work: AI generation, uploads, signup, checkout. Pass your steps to run(); every screen below comes from that one call.</p>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+const look = {
+  done: { dot: 'background:#2FB67C;color:#0E1116', text: 'color:#7FD9AF', mark: '✓' },
+  active: { dot: '', text: 'color:#FFFFFF;font-weight:600', mark: '' },
+  failed: { dot: 'background:#FF8A3D;color:#0E1116', text: 'color:#FFB27A;font-weight:600', mark: '!' },
+  pending: { dot: 'border:2px solid #3A4250;color:#8A94A3', text: 'color:#8A94A3', mark: '' },
+};
+const steps = (labels, states) => '<div class="steps">' + labels.map((l, i) => {
+  const s = look[states[i]];
+  const dot = states[i] === 'active'
+    ? '<div class="dot"><div class="ring" style="width:18px;height:18px;border-width:2px"></div></div>'
+    : `<div class="dot" style="${s.dot}">${states[i] === 'pending' ? i + 1 : s.mark}</div>`;
+  return `<div class="row">${dot}<span style="${s.text}">${l}</span></div>`;
+}).join('') + '</div>';
+const spinner = '<div class="ring" style="width:52px;height:52px;border-width:4px"></div>';
+const badge = (bg, m) => `<div class="badge" style="background:${bg}">${m}</div>`;
+const btns = (retry) => '<div class="btns">' + (retry ? '<div class="btn primary">Try again</div><div class="btn secondary">Cancel</div>' : '<div class="btn secondary">Close</div>') + '</div>';
+
+const ai = ['Uploading photo', 'Analyzing face', 'Generating portrait', 'Saving to gallery'];
+const video = ['Compressing video', 'Uploading', 'Processing'];
+const signup = ['Creating account', 'Verifying phone', 'Setting up profile'];
+
+const cells = [
+  { tag: 'AI photo app', cap: 'Running', note: 'Steps advance on their own; each gets the previous result.',
+    body: spinner + '<div class="title">Creating your portrait</div>' + steps(ai, ['done', 'active', 'pending', 'pending']) },
+  { tag: 'Video upload', cap: 'Progress', note: 'ctx.progress(0.64) inside a step shows a bar.',
+    body: spinner + '<div class="title">Uploading your video</div>' + steps(video, ['done', 'active', 'pending']) +
+      '<div class="bar"><div class="track"><div class="fill" style="width:64%"></div></div><div class="barmeta"><span>38 MB of 59 MB</span><span>64%</span></div></div>' },
+  { tag: 'Signup', cap: 'Slow step', note: 'After slowAfterMs (default 8 s) a calm notice appears.',
+    body: spinner + '<div class="title">Setting up your account</div>' + steps(signup, ['done', 'active', 'pending']) +
+      '<div class="slow">Taking longer than usual. Please keep the app open.</div>' },
+  { tag: 'Video upload', cap: 'Failed, retryable', note: 'Try again resumes at the failed step; earlier steps don’t rerun.',
+    body: badge('#FF8A3D', '!') + '<div class="title">Upload interrupted</div><div class="sub">Your connection dropped. The compressed video is kept.</div>' +
+      steps(video, ['done', 'failed', 'pending']) + btns(true) },
+  { tag: 'Checkout', cap: 'Failed, retryable: false', note: 'No retry for steps that may have moved money.',
+    body: badge('#FF8A3D', '!') + '<div class="title">Payment status unknown</div><div class="sub">Your bank may have charged you. Please don’t pay again. We’ll confirm your order within 15 minutes.</div>' + btns(false) },
+  { tag: 'AI photo app', cap: 'Success', note: 'A short confirmation, then run() resolves with the result.',
+    body: badge('#2FB67C', '✓') + '<div class="title">Your portrait is ready</div><div class="sub">Saved to your gallery.</div>' + steps(ai, ['done', 'done', 'done', 'done']) },
+  { tag: 'Any screen', cap: 'Simple loader', note: 'loader.wrap(promise) for a single wait.',
+    body: spinner + '<div class="title">Loading your feed</div><div class="sub">This only takes a moment.</div>' },
+];
+
+const ghost = '<div class="ghost"><div style="height:14px;width:60%"></div><div style="height:120px;border-radius:16px"></div><div style="height:14px;width:80%"></div><div style="height:14px;width:45%"></div><div style="height:90px;border-radius:16px"></div><div style="height:48px;border-radius:14px;background:#2B3647"></div></div>';
+
+const code = `<span class="k">const</span> loader = <span class="f">useStepLoader</span>();
+
+<span class="k">const</span> res = <span class="k">await</span> loader.<span class="f">run</span>([
+  { label: <span class="s">'Compressing video'</span>,
+    run: () => <span class="f">compress</span>(file) },
+  { label: <span class="s">'Uploading'</span>,
+    run: (f, ctx) => <span class="f">upload</span>(f, {
+      onProgress: ctx.progress,
+      signal: ctx.signal,
+    }) },
+  { label: <span class="s">'Processing'</span>,
+    run: (id) => <span class="f">waitFor</span>(id) },
+], {
+  title: <span class="s">'Uploading your video'</span>,
+  success: { title: <span class="s">'Video published'</span> },
+});
+
+<span class="k">if</span> (res.status === <span class="s">'success'</span>) {
+  <span class="f">openVideo</span>(res.result);
+}
+<span class="c">// failed step? the user taps
+// Try again and it resumes there</span>`;
+
+document.getElementById('grid').innerHTML = cells.map((c) => `
+  <div class="cell">
+    <div class="phone">${ghost}<div class="scrim"><div class="card">${c.body}</div></div></div>
+    <div class="tag">${c.tag}</div>
+    <div class="cap">${c.cap}</div>
+    <div class="note">${c.note}</div>
+  </div>`).join('') + `
+  <div class="cell">
+    <div class="code">${code}</div>
+    <div class="tag">Your code</div>
+    <div class="cap">One call</div>
+    <div class="note">No loading, stage, error or retry state of your own.</div>
+  </div>`;
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
   "name": "react-native-step-loader",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A blocking modal for multi-step async work in React Native: pass your steps to run() and it shows each one, reports progress, warns when a step is slow, and retries from the step that failed. AI generation, uploads, signup, checkout. Zero dependencies, works with Expo.",
   "type": "module",
   "main": "./src/index.js",

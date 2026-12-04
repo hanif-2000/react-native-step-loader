@@ -4,6 +4,8 @@ A blocking modal for multi-step async work in React Native. Pass your steps to `
 
 Use it for anything that takes several async calls in a row while the user waits: AI generation, uploads, signup, checkout, device pairing, data sync.
 
+![Screens from react-native-step-loader: running steps, upload progress, slow notice, retryable and non-retryable failures, success, and a simple loader](https://raw.githubusercontent.com/hanif-2000/react-native-step-loader/main/docs/states.png)
+
 - **One call:** `await loader.run(steps)` replaces hand-written loading, stage, error and retry state.
 - **Retry from the failed step:** earlier steps don't run again, so an order isn't created twice and a video isn't compressed twice.
 - **Safe for money:** mark a step `retryable: false` and the error screen shows only Close, so the user can't pay twice.

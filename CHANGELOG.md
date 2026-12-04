@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- README: screenshot of every state (running, progress, slow, failed, success, simple loader). No code changes.
+
 ## 0.1.0
 
 First release.
