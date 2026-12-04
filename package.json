@@ -1,0 +1,78 @@
+{
+  "name": "react-native-step-loader",
+  "version": "0.1.0",
+  "description": "A blocking modal for multi-step async work in React Native: pass your steps to run() and it shows each one, reports progress, warns when a step is slow, and retries from the step that failed. AI generation, uploads, signup, checkout. Zero dependencies, works with Expo.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "core": [
+        "src/core.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./core": {
+      "types": "./src/core.d.ts",
+      "default": "./src/core.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p types-test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "react": ">=17",
+    "react-native": ">=0.70"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "react": "18.3.1",
+    "react-test-renderer": "18.3.1",
+    "typescript": "^5.9.3"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "loader",
+    "loading",
+    "modal",
+    "progress",
+    "steps",
+    "stepper",
+    "multi-step",
+    "retry",
+    "upload",
+    "checkout",
+    "payment",
+    "async",
+    "overlay",
+    "spinner"
+  ],
+  "author": "Hanif Mohammad (https://hanif-2000.github.io)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hanif-2000/react-native-step-loader.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hanif-2000/react-native-step-loader/issues"
+  },
+  "homepage": "https://lightcode.in"
+}

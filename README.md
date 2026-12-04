@@ -1,0 +1,218 @@
+# react-native-step-loader
+
+A blocking modal for multi-step async work in React Native. Pass your steps to `run()` and it shows each one as it runs, reports progress, warns when a step is slow, and retries from the step that failed.
+
+Use it for anything that takes several async calls in a row while the user waits: AI generation, uploads, signup, checkout, device pairing, data sync.
+
+- **One call:** `await loader.run(steps)` replaces hand-written loading, stage, error and retry state.
+- **Retry from the failed step:** earlier steps don't run again, so an order isn't created twice and a video isn't compressed twice.
+- **Safe for money:** mark a step `retryable: false` and the error screen shows only Close, so the user can't pay twice.
+- **Progress per step:** call `ctx.progress(0.64)` and a bar appears.
+- **Slow notice:** after 8 seconds on one step, a calm "Taking longer than usual" line.
+- **Can't be dismissed by accident:** the Android back button does nothing while work runs.
+- **Zero dependencies:** core React Native only, no Reanimated, no Gesture Handler. Works in Expo and bare apps.
+- **Typed**, and accessible: screen readers hear each step as it starts.
+
+## Install
+
+```sh
+npm install react-native-step-loader
+```
+
+No native code, no pod install, no rebuild.
+
+## Quick start
+
+Wrap your app once:
+
+```tsx
+import { StepLoaderProvider } from 'react-native-step-loader';
+
+export default function App() {
+  return (
+    <StepLoaderProvider>
+      <Navigation />
+    </StepLoaderProvider>
+  );
+}
+```
+
+Then run steps from any screen:
+
+```tsx
+import { useStepLoader } from 'react-native-step-loader';
+
+function UploadButton({ file }) {
+  const loader = useStepLoader();
+
+  async function upload() {
+    const res = await loader.run(
+      [
+        { label: 'Compressing video', run: () => compress(file) },
+        {
+          label: 'Uploading',
+          run: (compressed, ctx) => uploadFile(compressed, { onProgress: ctx.progress, signal: ctx.signal }),
+        },
+        { label: 'Processing', run: (uploadId) => waitForProcessing(uploadId) },
+      ],
+      { title: 'Uploading your video', success: { title: 'Video published' } },
+    );
+
+    if (res.status === 'success') navigation.navigate('Video', { id: res.result });
+  }
+
+  return <Button title="Upload" onPress={upload} />;
+}
+```
+
+Each step's `run(input, ctx)` gets the previous step's result as `input`. If **Uploading** fails, the modal shows the error with **Try again** and **Cancel**. Try again runs **Uploading** again with the same compressed file; **Compressing video** does not run again.
+
+`run()` never rejects for a failed step. It resolves when the steps finish or the user cancels:
+
+```ts
+type RunResult<T> =
+  | { status: 'success'; result: T; results: unknown[] }
+  | { status: 'cancelled'; step: number; failed: boolean; error: unknown; results: unknown[] };
+```
+
+## Payments: `retryable: false`
+
+Some steps can't safely run twice. If a payment call times out, the card may or may not have been charged. Mark that step `retryable: false` and give the user a clear message instead of a retry button:
+
+```tsx
+await loader.run(
+  [
+    { label: 'Creating order', run: () => api.createOrder(cart) },
+    { label: 'Processing payment', retryable: false, run: (order) => pay(order) },
+    { label: 'Confirming order', run: (payment) => api.confirm(payment) },
+  ],
+  {
+    title: 'Placing your order',
+    formatError: (error, step) =>
+      step.label === 'Processing payment'
+        ? { title: 'Payment status unknown', message: 'Your bank may have charged you. Please don’t pay again. We’ll confirm your order within 15 minutes.' }
+        : undefined,
+  },
+);
+```
+
+## Simple loader
+
+For a single wait, skip the steps:
+
+```tsx
+const loader = useStepLoader();
+
+loader.show({ title: 'Loading your feed' });
+loader.hide();
+
+// or: show, await, hide (also when it throws)
+const feed = await loader.wrap(() => api.feed(), { title: 'Loading your feed' });
+```
+
+## Your own animation
+
+Pass any element to replace the spinner, for example a Lottie view:
+
+```tsx
+await loader.run(steps, {
+  title: 'Creating your portrait',
+  animation: <LottieView source={require('./portrait.json')} autoPlay loop style={{ width: 120, height: 120 }} />,
+});
+```
+
+## API
+
+### `loader.run(steps, options)`
+
+Each step:
+
+| Field | Type | |
+|---|---|---|
+| `label` | `string` | Shown in the list. Required. |
+| `run(input, ctx)` | `function` | The work. May be async. `ctx.progress(0..1)`, `ctx.signal` (aborted on cancel or timeout), `ctx.index`. |
+| `retryable` | `boolean` | `false` hides Try again when this step fails. Default `true`. |
+| `timeoutMs` | `number` | Fail the step with `StepTimeoutError` after this long. |
+
+Options:
+
+| Option | Default | |
+|---|---|---|
+| `title`, `subtitle` | `labels.wait` | Shown above the steps. |
+| `input` | `undefined` | Passed to the first step. |
+| `animation` | spinner | Any React element. |
+| `slowAfterMs` | `8000` | When to show the slow notice. `0` turns it off. |
+| `showSteps` | `true` | `false` shows only the title. |
+| `success` | `{ title: labels.done, durationMs: 1200 }` | Confirmation after the last step. `false` skips it. |
+| `formatError(error, step)` | `"<label> failed"` + `error.message` | Return `{ title, message }` for the error screen. |
+
+Only one run at a time: calling `run()` while one is active rejects, so a double tap can't start the work twice.
+
+### `<StepLoaderProvider theme labels>`
+
+```tsx
+import { StepLoaderProvider, lightTheme } from 'react-native-step-loader';
+
+<StepLoaderProvider
+  theme={{ ...lightTheme, accent: '#7C3AED', fontFamily: 'Inter-Regular' }}
+  labels={{ tryAgain: 'Reintentar', cancel: 'Cancelar', slow: 'Está tardando más de lo normal.' }}
+>
+```
+
+Theme keys: `backdrop`, `card`, `border`, `text`, `muted`, `pending`, `track`, `accent`, `onAccent`, `success`, `danger`, `onBadge`, `radius`, `fontFamily`. Built-in: `darkTheme` (default) and `lightTheme`.
+
+Labels: `wait`, `tryAgain`, `cancel`, `close`, `done`, `slow`.
+
+### `<StepLoaderModal />`
+
+The modal on its own, if you keep the state yourself:
+
+```tsx
+<StepLoaderModal
+  visible
+  title="Setting up your account"
+  steps={[
+    { label: 'Creating account', status: 'done' },
+    { label: 'Verifying phone', status: 'active' },
+    { label: 'Setting up profile', status: 'pending' },
+  ]}
+/>
+```
+
+### Without UI: `react-native-step-loader/core`
+
+The runner has no React dependency, so you can use it in tests or with your own UI:
+
+```ts
+import { createStepRunner } from 'react-native-step-loader/core';
+
+const runner = createStepRunner(steps, { slowAfterMs: 5000 });
+runner.subscribe((state) => render(state)); // status, current, steps[], slow, error, retryable
+const result = await runner.start();        // runner.retry(), runner.cancel()
+```
+
+## Compared with
+
+| | Spinner overlays | Progress steppers | react-native-step-loader |
+|---|---|---|---|
+| Runs your async work | No | No | Yes |
+| Shows which step is running | No | Yes, you move it by hand | Yes, automatically |
+| Retry from the failed step | No | No | Yes |
+| Blocks double charge | No | No | `retryable: false` |
+| Progress and slow notice | No | No | Yes |
+
+## Requirements
+
+React Native 0.70 or newer, React 17 or newer. Expo Go works.
+
+## More tools
+
+Made by [LightCode](https://lightcode.in). Other React Native tools:
+[rn-16kb-check](https://www.npmjs.com/package/rn-16kb-check) ·
+[rn-privacy-manifest-check](https://www.npmjs.com/package/rn-privacy-manifest-check) ·
+[eas-config-check](https://www.npmjs.com/package/eas-config-check) ·
+[rn-firebase-notifications-kit](https://www.npmjs.com/package/rn-firebase-notifications-kit)
+
+## License
+
+MIT
