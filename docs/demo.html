@@ -7,7 +7,10 @@
      Each frame is this page rendered at time #<ms>; see docs/README.md. -->
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; width: 440px; height: 880px; background: #EEF1F5; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; }
+  html { background: transparent; }
+  /* Exactly the phone's outer size (400 + 2×7 border by 840 + 2×7) with a transparent background,
+     so the GIF has no frame around the phone and works on light and dark pages. */
+  body { margin: 0; width: 414px; height: 854px; background: transparent; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; }
   .phone { position: relative; width: 400px; height: 840px; border-radius: 44px; background: #0E1116; border: 7px solid #1B1F27; overflow: hidden; color: #F2F4F7; }
   .app { padding: 60px 22px 28px; display: flex; flex-direction: column; gap: 16px; height: 100%; }
   .eyebrow { font-size: 14px; color: #AEB7C4; }
