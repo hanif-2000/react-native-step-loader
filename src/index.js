@@ -128,6 +128,7 @@ export function StepLoaderModal(props) {
     title,
     subtitle,
     steps,
+    showSteps = true,
     slow = false,
     animation,
     retryable = true,
@@ -145,11 +146,20 @@ export function StepLoaderModal(props) {
   const showBar = status === 'running' && active && typeof active.progress === 'number';
   const pct = showBar ? Math.round(active.progress * 100) : 0;
 
-  // Tell screen readers what is happening as it changes.
-  const announce = status === 'error' ? title : status === 'success' ? title : active ? active.label : title;
+  // Tell screen readers what is happening as it changes: each step once when it starts, and the
+  // title for an error, for success, or when the loader appears with no step running. Between two
+  // steps there can be a render with no active step; that one must not read the title again.
+  const settledStatus = status === 'error' || status === 'success';
+  const announce = settledStatus ? title : active ? active.label : title;
+  const spoken = useRef(null); // { text } for the last announcement since the loader appeared
   useEffect(() => {
-    if (visible && announce) AccessibilityInfo.announceForAccessibility?.(announce);
-  }, [visible, announce]);
+    if (!visible) { spoken.current = null; return; }
+    if (!announce) return;
+    if (!settledStatus && !active && list.length > 0 && spoken.current) return;
+    if (spoken.current && spoken.current.text === announce) return;
+    spoken.current = { text: announce };
+    AccessibilityInfo.announceForAccessibility?.(announce);
+  }, [visible, announce, settledStatus, active, list.length]);
 
   let visual;
   if (status === 'error' || status === 'success') {
@@ -176,7 +186,7 @@ export function StepLoaderModal(props) {
         h(View, { style: s.visual }, visual),
         title ? h(Text, { style: s.title, accessibilityRole: 'header' }, title) : null,
         subtitle ? h(Text, { style: s.subtitle }, subtitle) : null,
-        list.length > 1 ? h(View, { style: s.list }, list.map((step, i) => h(StepRow, { key: `${i}-${step.label}`, step, index: i, theme, s }))) : null,
+        showSteps !== false && list.length > 1 ? h(View, { style: s.list }, list.map((step, i) => h(StepRow, { key: `${i}-${step.label}`, step, index: i, theme, s }))) : null,
         showBar
           ? h(View, { style: s.barWrap },
             h(View, { style: s.bar, accessibilityRole: 'progressbar', accessibilityValue: { min: 0, max: 100, now: pct } },
@@ -198,7 +208,13 @@ const Ctx = createContext(null);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function describeError(error, step, index, options) {
-  const custom = options.formatError?.(error, { index, label: step.label });
+  let custom;
+  try {
+    custom = options.formatError?.(error, { index, label: step.label });
+  } catch (e) {
+    // A formatError that throws must not take the screen down: use the default text.
+    console.error('react-native-step-loader: formatError threw, showing the default message', e);
+  }
   return {
     title: custom?.title ?? `${step.label} failed`,
     message: custom?.message ?? (error && error.message ? error.message : 'Something went wrong.'),
@@ -208,53 +224,84 @@ function describeError(error, step, index, options) {
 /** Put this once around your app. It renders the modal; screens call useStepLoader(). */
 export function StepLoaderProvider({ children, theme, labels }) {
   const [view, setView] = useState(null);
-  const mode = useRef(null); // null | 'run' | 'simple'
-  const runner = useRef(null);
+  const active = useRef(null); // the run in progress: { runner, unsub }
+  // Who is holding the simple loader open, oldest first: at most one entry for show(), one per wrap().
+  const holders = useRef([]);
 
   const api = useMemo(() => {
+    // Show the simple loader for its newest holder, or nothing. A run keeps the screen while it lasts.
+    const syncSimple = () => {
+      if (active.current) return;
+      const list = holders.current;
+      setView(list.length ? { kind: 'simple', options: list[list.length - 1].options } : null);
+    };
+    const release = (holder) => {
+      const i = holders.current.indexOf(holder);
+      if (i === -1) return;
+      holders.current.splice(i, 1);
+      syncSimple();
+    };
     const a = {
     run(steps, options = {}) {
-      if (mode.current === 'run') {
+      if (active.current) {
         return Promise.reject(new Error('react-native-step-loader: a run is already in progress'));
       }
       let r;
       try { r = createStepRunner(steps, options); } catch (e) { return Promise.reject(e); }
-      mode.current = 'run';
-      runner.current = r;
-      const unsub = r.subscribe((state) => setView({ kind: 'run', state, steps, options }));
+      const unsub = r.subscribe((state) => {
+        // Work out the error text once per failure, here, and not on every render.
+        const errorInfo = state.status === 'error' ? describeError(state.error, steps[state.current], state.current, options) : null;
+        setView({ kind: 'run', runner: r, state, options, errorInfo });
+      });
+      active.current = { runner: r, unsub };
       const done = r.start();
       return done.then(async (res) => {
         unsub();
         const success = options.success === false ? null : options.success || {};
         if (res.status === 'success' && success) await wait(success.durationMs ?? 1200);
-        if (runner.current === r) {
-          runner.current = null;
-          mode.current = null;
-          setView(null);
+        if (active.current && active.current.runner === r) {
+          active.current = null;
+          syncSimple(); // back to the simple loader if show() or wrap() still holds it, otherwise hide
         }
         return res;
       });
     },
     show(options = {}) {
-      if (mode.current === 'run') throw new Error('react-native-step-loader: show() called while a run is in progress');
-      mode.current = 'simple';
-      setView({ kind: 'simple', options });
+      if (active.current) throw new Error('react-native-step-loader: show() called while a run is in progress');
+      // show() has one slot: calling it again replaces the title, and one hide() closes it.
+      holders.current = holders.current.filter((x) => x.kind !== 'show');
+      holders.current.push({ kind: 'show', options });
+      syncSimple();
     },
     hide() {
-      if (mode.current !== 'simple') return;
-      mode.current = null;
-      setView(null);
+      const shown = holders.current.find((x) => x.kind === 'show');
+      if (shown) release(shown);
     },
     async wrap(work, options = {}) {
-      a.show(options);
+      if (active.current) throw new Error('react-native-step-loader: show() called while a run is in progress');
+      const holder = { kind: 'wrap', options };
+      holders.current.push(holder);
+      syncSimple();
       try {
         return await (typeof work === 'function' ? work() : work);
       } finally {
-        a.hide();
+        release(holder); // only this wrap's hold; other wrap() calls and show() keep the loader up
       }
     },
     };
     return a;
+  }, []);
+
+  // If the provider goes away during a run, stop the run: the step's signal is aborted and
+  // run() resolves as cancelled, the same as when the user cancels.
+  useEffect(() => () => {
+    const cur = active.current;
+    if (!cur) return;
+    active.current = null;
+    cur.unsub();
+    cur.runner.cancel();
+    const list = holders.current;
+    setView(list.length ? { kind: 'simple', options: list[list.length - 1].options } : null);
   }, []);
 
   let modalProps = { visible: false };
@@ -262,14 +309,13 @@ export function StepLoaderProvider({ children, theme, labels }) {
     const o = view.options;
     modalProps = { visible: true, status: 'running', title: o.title ?? (labels?.wait ?? defaultLabels.wait), subtitle: o.subtitle, animation: o.animation };
   } else if (view && view.kind === 'run') {
-    const { state, steps, options } = view;
-    const r = runner.current;
+    const { state, options, errorInfo } = view;
+    const r = view.runner;
     let title = options.title ?? (labels?.wait ?? defaultLabels.wait);
     let subtitle = options.subtitle;
-    if (state.status === 'error') {
-      const info = describeError(state.error, steps[state.current], state.current, options);
-      title = info.title;
-      subtitle = info.message;
+    if (state.status === 'error' && errorInfo) {
+      title = errorInfo.title;
+      subtitle = errorInfo.message;
     } else if (state.status === 'success') {
       const success = options.success || {};
       title = success.title ?? (labels?.done ?? defaultLabels.done);
@@ -280,12 +326,13 @@ export function StepLoaderProvider({ children, theme, labels }) {
       status: state.status === 'cancelled' ? 'running' : state.status,
       title,
       subtitle,
-      steps: options.showSteps === false ? null : state.steps,
+      steps: state.steps,
+      showSteps: options.showSteps !== false,
       slow: state.slow,
       animation: options.animation,
       retryable: state.retryable,
-      onRetry: () => r?.retry(),
-      onCancel: () => r?.cancel(),
+      onRetry: () => r.retry(),
+      onCancel: () => r.cancel(),
     };
   }
 

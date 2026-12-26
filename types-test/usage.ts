@@ -1,5 +1,6 @@
 import { useStepLoader, StepLoaderProvider, StepLoaderModal, lightTheme, type RunResult } from '../src/index.js';
 import { createStepRunner, runSteps, StepTimeoutError } from '../src/core.js';
+import * as rootCore from '../core.js';
 
 async function demo() {
   const loader = useStepLoader();
@@ -22,6 +23,8 @@ async function demo() {
   new StepTimeoutError('a', 1) instanceof Error;
   StepLoaderProvider({ theme: { accent: '#000' }, labels: { tryAgain: 'Retry' } });
   StepLoaderModal({ visible: true, steps: [{ label: 'a', status: 'done' }], theme: lightTheme });
+  StepLoaderModal({ visible: true, showSteps: false, steps: [{ label: 'a', status: 'active', progress: 0.5 }] });
+  rootCore.createStepRunner([{ label: 'a', run: () => 1 }]).cancel();
   return n;
 }
 // @ts-expect-error label is required
