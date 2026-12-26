@@ -63,20 +63,33 @@ export type RunResult<T = unknown> =
     };
 
 export interface StepRunner<T = unknown> {
-  /** Start from the first step. Resolves on success or cancel; never rejects. */
+  /**
+   * Start from the first step. The promise resolves on success or cancel and never rejects.
+   * Calling start() a second time, or after cancel(), throws an Error instead of returning a promise.
+   */
   start(): Promise<RunResult<T>>;
   /** Run the failed step again with the same input. Returns false if there is nothing to retry. */
   retry(): boolean;
-  /** Stop the run and abort the running step. */
+  /**
+   * Stop the run and abort the running step. No further step starts, and the state stays 'cancelled'.
+   * The step that was running goes back to 'pending'; a step that had failed stays 'failed'.
+   */
   cancel(): void;
   getState(): RunnerState;
   subscribe(listener: (state: RunnerState) => void): () => void;
   done: Promise<RunResult<T>>;
 }
 
+/**
+ * Create a runner. Nothing runs until start(). Throws a TypeError when steps is empty or a step has no label or run().
+ * The list is copied: adding or removing steps on your array afterwards does not change the run.
+ */
 export function createStepRunner<T = unknown>(steps: Step[], options?: RunnerOptions): StepRunner<T>;
 
-/** Run steps without any UI. A failed step ends the run as cancelled. */
+/**
+ * Run steps without any UI. A failed step ends the run as cancelled.
+ * Invalid steps throw a TypeError straight away, as createStepRunner does.
+ */
 export function runSteps<T = unknown>(steps: Step[], options?: RunnerOptions): Promise<RunResult<T>>;
 
 export class StepTimeoutError extends Error {

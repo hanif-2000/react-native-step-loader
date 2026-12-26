@@ -31,8 +31,10 @@ function validate(steps) {
 /**
  * Create a runner for a list of steps. Nothing runs until start() is called.
  */
-export function createStepRunner(steps, options = {}) {
-  validate(steps);
+export function createStepRunner(stepList, options = {}) {
+  validate(stepList);
+  // Our own copy of the list: adding or removing steps on the caller's array later changes nothing here.
+  const steps = stepList.slice();
   const slowAfterMs = options.slowAfterMs ?? 8000;
   const timers = options.timers ?? defaultTimers;
 
@@ -49,6 +51,7 @@ export function createStepRunner(steps, options = {}) {
   const results = [];
   let token = 0; // bumps on every step start and on cancel; stale work checks it and stops
   let slowTimer = null;
+  let stepTimer = null; // the running step's timeoutMs timer
   let controller = null;
   let settled = false;
   let resolveDone;
@@ -71,23 +74,35 @@ export function createStepRunner(steps, options = {}) {
     if (slowTimer !== null) { timers.clearTimeout(slowTimer); slowTimer = null; }
   }
 
+  function clearStepTimer() {
+    if (stepTimer !== null) { timers.clearTimeout(stepTimer); stepTimer = null; }
+  }
+
   function finish(result) {
     if (settled) return;
     settled = true;
     clearSlow();
+    clearStepTimer();
     resolveDone(result);
   }
 
   function withTimeout(work, step, my) {
     if (!(step.timeoutMs > 0)) return work;
     return new Promise((resolve, reject) => {
+      clearStepTimer();
       const id = timers.setTimeout(() => {
+        if (stepTimer === id) stepTimer = null;
         if (my === token) controller?.abort();
         reject(new StepTimeoutError(step.label, step.timeoutMs));
       }, step.timeoutMs);
+      stepTimer = id;
+      const clear = () => {
+        timers.clearTimeout(id);
+        if (stepTimer === id) stepTimer = null;
+      };
       work.then(
-        (v) => { timers.clearTimeout(id); resolve(v); },
-        (e) => { timers.clearTimeout(id); reject(e); },
+        (v) => { clear(); resolve(v); },
+        (e) => { clear(); reject(e); },
       );
     });
   }
@@ -99,6 +114,7 @@ export function createStepRunner(steps, options = {}) {
       controller = typeof AbortController === 'function' ? new AbortController() : null;
       clearSlow();
       emit({ status: 'running', current: i, slow: false, error: null, steps: withStep(i, { status: 'active', progress: null }) });
+      if (my !== token) return; // a listener cancelled the run: do not start this step
       if (slowAfterMs > 0) {
         slowTimer = timers.setTimeout(() => {
           if (my === token && state.status === 'running') emit({ slow: true });
@@ -129,6 +145,7 @@ export function createStepRunner(steps, options = {}) {
       results[i] = output;
       const p = state.steps[i].progress;
       emit({ steps: withStep(i, { status: 'done', progress: p === null ? null : 1 }) });
+      if (my !== token) return; // a listener cancelled the run: do not start the next step
     }
     clearSlow();
     emit({ status: 'success', current: steps.length, slow: false });
@@ -141,7 +158,10 @@ export function createStepRunner(steps, options = {}) {
   }
 
   return {
-    /** Start from the first step. Resolves when the run succeeds or is cancelled; it never rejects. */
+    /**
+     * Start from the first step. The promise resolves when the run succeeds or is cancelled; it never rejects.
+     * Calling start() a second time, or after cancel(), throws.
+     */
     start() {
       if (state.status !== 'idle') throw new Error('react-native-step-loader: this runner was already started');
       runFrom(0).catch(fail);
@@ -153,15 +173,18 @@ export function createStepRunner(steps, options = {}) {
       runFrom(state.current).catch(fail);
       return true;
     },
-    /** Stop the run. A step still running is aborted through ctx.signal and its result is ignored. */
+    /** Stop the run. A step still running is aborted through ctx.signal and its result is ignored. No further step starts. */
     cancel() {
-      if (settled) return;
+      if (settled || state.status === 'success') return;
       const { current, error } = state;
       const failed = state.status === 'error';
       token++;
       controller?.abort();
       clearSlow();
-      emit({ status: 'cancelled', slow: false });
+      clearStepTimer();
+      // The step that was running did not finish: it goes back to pending. A failed step stays failed.
+      const active = state.steps[current] && state.steps[current].status === 'active';
+      emit({ status: 'cancelled', slow: false, ...(active ? { steps: withStep(current, { status: 'pending', progress: null }) } : null) });
       finish({ status: 'cancelled', step: current, failed, error: failed ? error : null, results: results.slice() });
     },
     getState() { return state; },

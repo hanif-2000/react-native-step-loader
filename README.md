@@ -117,6 +117,8 @@ loader.hide();
 const feed = await loader.wrap(() => api.feed(), { title: 'Loading your feed' });
 ```
 
+`wrap()` calls can overlap: the loader stays up until the last one has finished. `show()` has one slot: calling it again replaces the title, and one `hide()` closes it. `hide()` never closes a `wrap()` that is still working. If `run()` starts while the simple loader is up, the steps take over the screen and the simple loader comes back when the run ends, until its own `hide()` or `wrap()` is done.
+
 ## Your own animation
 
 Pass any element to replace the spinner, for example a Lottie view:
@@ -149,11 +151,13 @@ Options:
 | `input` | `undefined` | Passed to the first step. |
 | `animation` | spinner | Any React element. |
 | `slowAfterMs` | `8000` | When to show the slow notice. `0` turns it off. |
-| `showSteps` | `true` | `false` shows only the title. |
+| `showSteps` | `true` | `false` hides the step list. The title and the progress bar stay, and screen readers still hear each step. |
 | `success` | `{ title: labels.done, durationMs: 1200 }` | Confirmation after the last step. `false` skips it. |
-| `formatError(error, step)` | `"<label> failed"` + `error.message` | Return `{ title, message }` for the error screen. |
+| `formatError(error, step)` | `"<label> failed"` + `error.message` | Return `{ title, message }` for the error screen. If it throws, the default text is shown. |
 
 Only one run at a time: calling `run()` while one is active rejects, so a double tap can't start the work twice.
+
+If the provider unmounts while a run is in progress, the run is cancelled: `ctx.signal` is aborted and `run()` resolves with `status: 'cancelled'`.
 
 ### `<StepLoaderProvider theme labels>`
 
@@ -197,6 +201,8 @@ const runner = createStepRunner(steps, { slowAfterMs: 5000 });
 runner.subscribe((state) => render(state)); // status, current, steps[], slow, error, retryable
 const result = await runner.start();        // runner.retry(), runner.cancel()
 ```
+
+After `cancel()` no further step starts and the state stays `cancelled`; the step that was running goes back to `pending`. `start()` can be called once: a second call, or a call after `cancel()`, throws.
 
 ## Compared with
 

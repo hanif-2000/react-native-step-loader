@@ -39,7 +39,10 @@ export interface RunOptions extends RunnerOptions {
   subtitle?: string;
   /** Replaces the spinner, e.g. a Lottie view. */
   animation?: ReactNode;
-  /** Hide the step list and show only the title. Default true when there are 2+ steps. */
+  /**
+   * Show the list of steps. Default true; the list is only drawn when there are two or more steps.
+   * false hides the list. The title, the progress bar and the screen-reader announcements stay.
+   */
   showSteps?: boolean;
   /** The confirmation shown after the last step. false skips it. Default title labels.done, 1200 ms. */
   success?: false | { title?: string; subtitle?: string; durationMs?: number };
@@ -54,12 +57,23 @@ export interface SimpleOptions {
 }
 
 export interface StepLoader {
-  /** Show the modal and run the steps. Resolves on success or cancel; never rejects for a failed step. */
+  /**
+   * Show the modal and run the steps. Resolves on success or cancel; never rejects for a failed step.
+   * Rejects when another run is in progress or the steps are not valid.
+   * If the provider unmounts during the run, the run is cancelled and this resolves as cancelled.
+   */
   run<T = unknown>(steps: Step[], options?: RunOptions): Promise<RunResult<T>>;
-  /** Show a simple loader without steps. Throws while a run is in progress. */
+  /**
+   * Show a simple loader without steps. Throws while a run is in progress.
+   * Calling it again replaces the title; one hide() closes it however many times show() was called.
+   */
   show(options?: SimpleOptions): void;
+  /** Close the loader opened by show(). Does nothing when show() is not open; it never closes a wrap() that is still working. */
   hide(): void;
-  /** show(), await the work, hide() — also when it throws. */
+  /**
+   * Show the loader, await the work, then let go of it — also when the work throws.
+   * Calls can overlap: the loader stays up until the last wrap() has finished and show() has been hidden.
+   */
   wrap<T>(work: Promise<T> | (() => Promise<T>), options?: SimpleOptions): Promise<T>;
 }
 
@@ -78,6 +92,8 @@ export interface StepLoaderModalProps {
   title?: string;
   subtitle?: string;
   steps?: Array<Pick<StepState, 'label' | 'status'> & { progress?: number | null }> | null;
+  /** false hides the step list; the progress bar of the active step still shows. Default true. */
+  showSteps?: boolean;
   slow?: boolean;
   animation?: ReactNode;
   /** When false, the error screen shows only Close. Default true. */
